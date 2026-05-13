@@ -1,0 +1,22 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Database (contains personal browsing data)
+backend/ghosttab.db
+backend/ghosttab.db-shm
+backend/ghosttab.db-wal
+
+# VS Code
+.vscode/
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Misc
+*.log
+.env
