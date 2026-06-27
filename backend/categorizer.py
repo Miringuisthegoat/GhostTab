@@ -38,7 +38,7 @@ CATEGORY_MAP: dict[str, list[str]] = {
         "wikipedia.org", "britannica.com", "medium.com", "dev.to", "css-tricks.com",
         "smashingmagazine.com", "hackernoon.com", "arxiv.org", "scholar.google.com",
         "freecodecamp.org", "w3schools.com", "developer.mozilla.org", "javascript.info",
-        "realpython.com", "towardsdatascience.com","ted"
+        "realpython.com", "towardsdatascience.com","ted","duolingo.com",
     ],
     "social_media": [
         "twitter.com", "x.com", "facebook.com", "instagram.com", "linkedin.com",
@@ -53,7 +53,7 @@ CATEGORY_MAP: dict[str, list[str]] = {
         "soundcloud.com","radio.garden","fantasy.premierleague.com","espn.com","nba.com","mlb.com","nfl.com","nhl.com","eurosport.com","skysports.com",
         "imdb.com","rottentomatoes.com","metacritic.com","letterboxd.com","goodreads.com","comicvine.com","mangadex.org","imdb.com",
         "moviebox.ph","lookmovie.io","putlocker.vip","fmovies.to","123movieshub.to","solarmoviez.ru","watchserieshd.cc","yesmovies.ag","gomovies.sc",
-        
+        "f1net.dpdns.org/stream","pitsport.live/","motorsport.tv","formula1.com","nascar.com","indycar.com","wrc.com","dirtfish.com","speedcafe.com","motogp.com",
         
     ],
     "distracting": [

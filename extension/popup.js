@@ -1,274 +1,483 @@
-/**
- * GhostTab Popup Controller
- * Fetches live stats from background worker, renders dashboard, updates charts
- */
+// popup.js  (ES module, MV3)
+// ─────────────────────────────────────────────────────────────────────────────
+// Handles: live dashboard + inline daily/weekly report panel.
+// The report is rendered inside the same popup window — no new tab.
+// ─────────────────────────────────────────────────────────────────────────────
 
-import { renderCategoryChart } from './charts.js';
+const API = "http://localhost:8000";
 
-// ─── DOM References ──────────────────────────────────────────────────────────
-const $ = id => document.getElementById(id);
+// ── DOM refs ─────────────────────────────────────────────────────────────────
+const mainView      = document.getElementById("mainView");
+const reportView    = document.getElementById("reportView");
+const btnBack       = document.getElementById("btnBackToMain");
+const btnDaily      = document.getElementById("btnDailyReport");
+const btnWeekly     = document.getElementById("btnWeeklyReport");
+const reportTitle   = document.getElementById("reportTitle");
+const reportSubtitle= document.getElementById("reportSubtitle");
+const reportLoading = document.getElementById("reportLoading");
+const reportContent = document.getElementById("reportContent");
 
-const els = {
-  focusScore:       $('focusScore'),
-  productivityScore:$('productivityScore'),
-  distractionScore: $('distractionScore'),
-  focusBar:         $('focusBar'),
-  productivityBar:  $('productivityBar'),
-  distractionBar:   $('distractionBar'),
-  sessionTime:      $('sessionTime'),
-  tabSwitches:      $('tabSwitches'),
-  burnoutScore:     $('burnoutScore'),
-  burnoutChip:      $('burnoutChip'),
-  currentDomain:    $('currentDomain'),
-  currentCategory:  $('currentCategory'),
-  sitesList:        $('sitesList'),
-  insightText:      $('insightText'),
-  lastUpdated:      $('lastUpdated'),
-  statusDot:        $('statusDot'),
-  statusText:       $('statusText'),
-  resetBtn:         $('resetBtn'),
-};
+// live dashboard refs
+const focusScore      = document.getElementById("focusScore");
+const productivityScore = document.getElementById("productivityScore");
+const distractionScore  = document.getElementById("distractionScore");
+const focusBar        = document.getElementById("focusBar");
+const productivityBar = document.getElementById("productivityBar");
+const distractionBar  = document.getElementById("distractionBar");
+const sessionTime     = document.getElementById("sessionTime");
+const tabSwitches     = document.getElementById("tabSwitches");
+const burnoutScore    = document.getElementById("burnoutScore");
+const currentDomain   = document.getElementById("currentDomain");
+const currentCategory = document.getElementById("currentCategory");
+const sitesList       = document.getElementById("sitesList");
+const insightText     = document.getElementById("insightText");
+const lastUpdated     = document.getElementById("lastUpdated");
 
-// ─── Category Config ─────────────────────────────────────────────────────────
-const CATEGORY_META = {
-  productive:    { label: 'Productive',    color: '#00ff88', icon: '⚡' },
-  educational:   { label: 'Educational',   color: '#00d4ff', icon: '📚' },
-  social_media:  { label: 'Social Media',  color: '#ff6b35', icon: '📱' },
-  entertainment: { label: 'Entertainment', color: '#ff3366', icon: '🎮' },
-  distracting:   { label: 'Distracting',   color: '#ffcc00', icon: '⚠️' },
-  news:          { label: 'News',          color: '#aa88ff', icon: '📰' },
-  uncategorized: { label: 'Other',         color: '#555566', icon: '○' }
-};
+// ── Chart instances ───────────────────────────────────────────────────────────
+let categoryChartInstance   = null;
+let reportMainChartInstance = null;
+let reportCatChartInstance  = null;
 
-// ─── AI Insight Engine ───────────────────────────────────────────────────────
-function generateInsight(scores, topDomains, activityLog) {
-  const { focusScore, productivityScore, distractionScore, burnoutProbability, tabSwitchCount, sessionDurationMin } = scores;
+// ── Colours ───────────────────────────────────────────────────────────────────
+const CYAN   = "#00ffcc";
+const PURPLE = "#a855f7";
+const AMBER  = "#f59e0b";
+const RED    = "#ef4444";
+const CHART_COLORS = [CYAN, PURPLE, AMBER, RED, "#3b82f6", "#10b981", "#f97316"];
 
-  const hour = new Date().getHours();
-  const insights = [];
+// ═════════════════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ═════════════════════════════════════════════════════════════════════════════
 
-  // Focus analysis
-  if (focusScore >= 80) {
-    insights.push("Your focus is exceptionally high right now. This is your peak cognitive window — protect it.");
-  } else if (focusScore < 40) {
-    insights.push("Focus levels are critically low. Consider a 10-minute screen break to reset cognitive load.");
-  }
-
-  // Tab switching behavior
-  const switchRate = tabSwitchCount / Math.max(sessionDurationMin, 1);
-  if (switchRate > 5) {
-    insights.push("Rapid tab switching detected — averaging " + switchRate.toFixed(1) + " switches/min. This pattern is associated with decision fatigue.");
-  } else if (switchRate < 1 && tabSwitchCount > 5) {
-    insights.push("Low tab-switching rate signals deep work engagement. You're in flow state.");
-  }
-
-  // Time of day analysis
-  if (hour >= 22 || hour <= 4) {
-    insights.push("Late-night browsing detected. Cognitive performance degrades significantly past midnight.");
-  } else if (hour >= 8 && hour <= 11) {
-    insights.push("Morning sessions typically yield 23% higher productivity. Make the most of this window.");
-  } else if (hour >= 14 && hour <= 16) {
-    insights.push("Post-lunch cognitive dip detected. This is peak distraction risk period.");
-  }
-
-  // Distraction patterns
-  const topDomainCategories = topDomains.map(d => d.category);
-  const socialCount = topDomainCategories.filter(c => c === 'social_media').length;
-  if (socialCount >= 2) {
-    insights.push("Multiple social media platforms in your top sites. Social fragmentation is reducing your cognitive bandwidth.");
-  }
-
-  // Burnout signals
-  if (burnoutProbability >= 70) {
-    insights.push("🔴 HIGH BURNOUT RISK. Session exceeds healthy cognitive limits. Schedule recovery time.");
-  } else if (burnoutProbability >= 40) {
-    insights.push("Moderate burnout signals. Consider a structured break within the next 30 minutes.");
-  }
-
-  // Productivity patterns
-  if (productivityScore >= 75) {
-    insights.push("Exceptional productivity session. Your focus-to-distraction ratio is in the top percentile.");
-  } else if (productivityScore < 30) {
-    insights.push("Low productivity ratio detected. Identify and block your top 3 distraction domains.");
-  }
-
-  // Default
-  if (insights.length === 0) {
-    insights.push("Behavioral patterns nominal. GhostTab is monitoring your session in real time.");
-  }
-
-  return insights[Math.floor(Math.random() * Math.min(insights.length, 3))];
+function showMain() {
+  reportView.classList.add("gt-hidden");
+  mainView.classList.remove("gt-hidden");
+  // destroy report charts so canvases are fresh next open
+  reportMainChartInstance?.destroy(); reportMainChartInstance = null;
+  reportCatChartInstance?.destroy();  reportCatChartInstance  = null;
 }
 
-// ─── Formatting Helpers ──────────────────────────────────────────────────────
-function formatDuration(seconds) {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
-}
+function showReport(mode) {
+  mainView.classList.add("gt-hidden");
+  reportView.classList.remove("gt-hidden");
+  // reset
+  reportContent.classList.add("gt-hidden");
+  reportLoading.classList.remove("gt-hidden");
+  reportView.dataset.mode = mode;
 
-function scoreClass(value) {
-  if (value >= 70) return 'high';
-  if (value >= 40) return 'mid';
-  return 'low';
-}
-
-// ─── Counter Animations ──────────────────────────────────────────────────────
-function animateValue(el, target, duration = 600) {
-  const start = parseInt(el.textContent) || 0;
-  const startTime = performance.now();
-
-  function update(now) {
-    const elapsed = now - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    el.textContent = Math.round(start + (target - start) * eased);
-    if (progress < 1) requestAnimationFrame(update);
+  if (mode === "daily") {
+    reportTitle.textContent   = "DAILY REPORT";
+    reportSubtitle.textContent = new Date().toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long" }).toUpperCase();
+    document.getElementById("reportChartLabel").textContent = "▸ FOCUS BY HOUR";
+    loadDailyReport();
+  } else {
+    reportTitle.textContent   = "WEEKLY REPORT";
+    reportSubtitle.textContent = "LAST 7 DAYS";
+    document.getElementById("reportChartLabel").textContent = "▸ SCORE BY DAY";
+    loadWeeklyReport();
   }
-
-  requestAnimationFrame(update);
 }
 
-// ─── Render Functions ─────────────────────────────────────────────────────────
+btnBack.addEventListener("click", showMain);
+btnDaily.addEventListener("click", () => showReport("daily"));
+btnWeekly.addEventListener("click", () => showReport("weekly"));
 
-function renderScores(scores) {
-  const { focusScore, productivityScore, distractionScore, burnoutProbability,
-          sessionDurationMin, tabSwitchCount } = scores;
+// ═════════════════════════════════════════════════════════════════════════════
+// DAILY REPORT
+// ═════════════════════════════════════════════════════════════════════════════
 
-  // Animated score values
-  animateValue(els.focusScore, focusScore);
-  animateValue(els.productivityScore, productivityScore);
-  animateValue(els.distractionScore, distractionScore);
+async function loadDailyReport() {
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const [statsRes, insightRes] = await Promise.all([
+      fetch(`${API}/reports/daily?date=${today}`),
+      fetch(`${API}/reports/generate-insight`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "daily", date: today }),
+      }),
+    ]);
 
-  // Score bars
-  els.focusBar.style.width        = `${focusScore}%`;
-  els.productivityBar.style.width = `${productivityScore}%`;
-  els.distractionBar.style.width  = `${distractionScore}%`;
+    const stats   = statsRes.ok   ? await statsRes.json()   : null;
+    const insight = insightRes.ok ? await insightRes.json() : null;
 
-  // Color classes
-  els.focusBar.className        = `gt-score-fill ${scoreClass(focusScore)}`;
-  els.productivityBar.className = `gt-score-fill ${scoreClass(productivityScore)}`;
-  els.distractionBar.className  = `gt-score-fill ${scoreClass(100 - distractionScore)}`;
+    renderDailyReport(stats, insight);
+  } catch (err) {
+    renderDailyReport(null, null);
+  }
+}
 
-  // Session meta
-  els.sessionTime.textContent = formatDuration(sessionDurationMin * 60);
-  els.tabSwitches.textContent = tabSwitchCount;
+function renderDailyReport(stats, insight) {
+  // Scores strip
+  const scores = stats?.scores ?? { focus: 0, productivity: 0, distraction: 0 };
+  renderReportScores(scores);
 
   // Burnout
-  animateValue(els.burnoutScore, burnoutProbability);
-  els.burnoutChip.className = `gt-meta-chip ${burnoutProbability >= 60 ? 'danger' : burnoutProbability >= 35 ? 'warn' : ''}`;
+  renderBurnout(stats?.burnout_risk ?? 0);
+
+  // Focus-by-hour bar chart
+  const hourLabels = stats?.focus_hours?.map(h => `${h.hour}:00`) ?? [];
+  const hourValues = stats?.focus_hours?.map(h => h.focus_score) ?? [];
+  renderBarChart("reportMainChart", hourLabels, hourValues, "FOCUS SCORE", CYAN);
+
+  // Category pie
+  const catLabels = Object.keys(stats?.categories ?? {});
+  const catValues = Object.values(stats?.categories ?? {});
+  renderPieChart("reportCategoryChart", catLabels, catValues);
+
+  // Domains
+  renderDomainList("reportDomainList", stats?.top_domains ?? []);
+
+  // AI narrative
+  document.getElementById("reportNarrative").textContent =
+    insight?.narrative ?? "Groq insight unavailable — check your API key.";
+
+  // Single recommendation
+  const recList = document.getElementById("reportRecList");
+  recList.innerHTML = "";
+  const rec = insight?.recommendation;
+  if (rec) {
+    recList.innerHTML = `<div class="gt-rec-item"><span class="gt-rec-num">→</span><span>${escHtml(rec)}</span></div>`;
+  }
+
+  finishLoading();
 }
 
-function renderCurrentSite(currentSession) {
-  if (currentSession) {
-    const meta = CATEGORY_META[currentSession.category] || CATEGORY_META.uncategorized;
-    els.currentDomain.textContent   = currentSession.domain;
-    els.currentCategory.textContent = `${meta.icon} ${meta.label.toUpperCase()}`;
-    els.currentCategory.style.color = meta.color;
-  } else {
-    els.currentDomain.textContent   = 'No active tab';
-    els.currentCategory.textContent = '–';
+// ═════════════════════════════════════════════════════════════════════════════
+// WEEKLY REPORT
+// ═════════════════════════════════════════════════════════════════════════════
+
+async function loadWeeklyReport() {
+  const start = weekStartDate();
+  try {
+    const [statsRes, insightRes] = await Promise.all([
+      fetch(`${API}/reports/weekly?start=${start}`),
+      fetch(`${API}/reports/generate-insight`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "weekly", start }),
+      }),
+    ]);
+
+    const stats   = statsRes.ok   ? await statsRes.json()   : null;
+    const insight = insightRes.ok ? await insightRes.json() : null;
+
+    renderWeeklyReport(stats, insight);
+  } catch (err) {
+    renderWeeklyReport(null, null);
   }
 }
 
-function renderTopSites(topDomains) {
-  if (!topDomains || topDomains.length === 0) {
-    els.sitesList.innerHTML = '<div class="gt-placeholder">No data yet. Start browsing.</div>';
+function renderWeeklyReport(stats, insight) {
+  // Avg scores across week
+  const scores = stats?.avg_scores ?? { focus: 0, productivity: 0, distraction: 0 };
+  renderReportScores(scores);
+
+  // Burnout
+  renderBurnout(stats?.avg_burnout ?? 0);
+
+  // Day-by-day bar chart (multi-series: focus + productivity)
+  const days = stats?.daily_breakdown ?? [];
+  const labels = days.map(d => shortDay(d.date));
+  const focusData = days.map(d => d.focus ?? 0);
+  const prodData  = days.map(d => d.productivity ?? 0);
+  renderMultiBarChart("reportMainChart", labels, focusData, prodData);
+
+  // Category pie (weekly totals)
+  const catLabels = Object.keys(stats?.categories ?? {});
+  const catValues = Object.values(stats?.categories ?? {});
+  renderPieChart("reportCategoryChart", catLabels, catValues);
+
+  // Domains
+  renderDomainList("reportDomainList", stats?.top_domains ?? []);
+
+  // AI narrative
+  document.getElementById("reportNarrative").textContent =
+    insight?.narrative ?? "Groq insight unavailable — check your API key.";
+
+  // 3 recommendations
+  const recList = document.getElementById("reportRecList");
+  recList.innerHTML = "";
+  const recs = insight?.recommendations ?? [];
+  if (recs.length) {
+    recs.forEach((r, i) => {
+      recList.innerHTML += `<div class="gt-rec-item"><span class="gt-rec-num">${i + 1}.</span><span>${escHtml(r)}</span></div>`;
+    });
+  } else {
+    recList.innerHTML = `<div class="gt-rec-item"><span>No recommendations generated.</span></div>`;
+  }
+
+  finishLoading();
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SHARED RENDER HELPERS
+// ═════════════════════════════════════════════════════════════════════════════
+
+function finishLoading() {
+  reportLoading.classList.add("gt-hidden");
+  reportContent.classList.remove("gt-hidden");
+}
+
+function renderReportScores({ focus, productivity, distraction }) {
+  document.getElementById("reportScores").innerHTML = `
+    <div class="gt-score-card" data-type="focus">
+      <div class="gt-score-label">FOCUS</div>
+      <div class="gt-score-value">${focus}</div>
+      <div class="gt-score-bar"><div class="gt-score-fill" style="width:${focus}%"></div></div>
+    </div>
+    <div class="gt-score-card" data-type="productivity">
+      <div class="gt-score-label">PRODUCTIVITY</div>
+      <div class="gt-score-value">${productivity}</div>
+      <div class="gt-score-bar"><div class="gt-score-fill" style="width:${productivity}%"></div></div>
+    </div>
+    <div class="gt-score-card" data-type="distraction">
+      <div class="gt-score-label">DISTRACTION</div>
+      <div class="gt-score-value">${distraction}</div>
+      <div class="gt-score-bar"><div class="gt-score-fill" style="width:${distraction}%"></div></div>
+    </div>`;
+}
+
+function renderBurnout(score) {
+  const level = score < 34 ? "low" : score < 67 ? "medium" : "high";
+  const label = level.toUpperCase();
+  const icon  = level === "low" ? "🟢" : level === "medium" ? "🟡" : "🔴";
+  document.getElementById("reportBurnout").innerHTML = `
+    <div class="gt-burnout-badge ${level}">
+      ${icon}
+      <div>
+        <div style="font-size:9px;letter-spacing:.1em;opacity:.7">BURNOUT RISK</div>
+        <div><span class="gt-burnout-score-big">${score}</span> — ${label}</div>
+      </div>
+    </div>`;
+}
+
+function renderBarChart(canvasId, labels, data, label, color) {
+  const ctx = document.getElementById(canvasId).getContext("2d");
+  reportMainChartInstance?.destroy();
+  reportMainChartInstance = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{ label, data, backgroundColor: color + "99", borderColor: color, borderWidth: 1 }],
+    },
+    options: chartOptions(),
+  });
+}
+
+function renderMultiBarChart(canvasId, labels, focusData, prodData) {
+  const ctx = document.getElementById(canvasId).getContext("2d");
+  reportMainChartInstance?.destroy();
+  reportMainChartInstance = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "FOCUS",       data: focusData, backgroundColor: CYAN   + "99", borderColor: CYAN,   borderWidth: 1 },
+        { label: "PRODUCTIVITY",data: prodData,  backgroundColor: PURPLE + "99", borderColor: PURPLE, borderWidth: 1 },
+      ],
+    },
+    options: chartOptions(),
+  });
+}
+
+function renderPieChart(canvasId, labels, data) {
+  const ctx = document.getElementById(canvasId).getContext("2d");
+  reportCatChartInstance?.destroy();
+  reportCatChartInstance = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: CHART_COLORS.map(c => c + "cc"),
+        borderColor: "#0a0a0f",
+        borderWidth: 2,
+      }],
+    },
+    options: {
+      ...chartOptions(),
+      cutout: "60%",
+      plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: { color: "#888", font: { family: "Courier New", size: 9 }, padding: 8 },
+        },
+      },
+    },
+  });
+}
+
+function renderDomainList(containerId, domains) {
+  const el = document.getElementById(containerId);
+  if (!domains.length) {
+    el.innerHTML = `<div class="gt-placeholder">No domain data available.</div>`;
     return;
   }
-
-  const maxDuration = Math.max(...topDomains.map(d => d.duration), 1);
-
-  els.sitesList.innerHTML = topDomains.slice(0, 7).map(site => {
-    const meta = CATEGORY_META[site.category] || CATEGORY_META.uncategorized;
-    const barWidth = Math.round((site.duration / maxDuration) * 100);
-
+  const max = domains[0]?.time_seconds ?? 1;
+  el.innerHTML = domains.slice(0, 5).map(d => {
+    const pct = Math.round((d.time_seconds / max) * 100);
+    const mins = Math.round(d.time_seconds / 60);
     return `
       <div class="gt-site-row">
         <div class="gt-site-info">
-          <span class="gt-site-icon">${meta.icon}</span>
-          <span class="gt-site-domain">${site.domain}</span>
-          <span class="gt-site-visits">${site.visits}×</span>
+          <span class="gt-site-domain">${escHtml(d.domain)}</span>
+          <span class="gt-site-time">${mins}m</span>
         </div>
-        <div class="gt-site-bar-wrap">
-          <div class="gt-site-bar" style="width:${barWidth}%; background:${meta.color}"></div>
-          <span class="gt-site-time">${formatDuration(site.duration)}</span>
+        <div class="gt-score-bar" style="height:3px;margin-top:4px">
+          <div class="gt-score-fill" style="width:${pct}%"></div>
         </div>
-      </div>
-    `;
-  }).join('');
+      </div>`;
+  }).join("");
 }
 
-function renderLastUpdated() {
-  const now = new Date();
-  els.lastUpdated.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+function chartOptions() {
+  return {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: "#555", font: { family: "Courier New", size: 9 } }, grid: { color: "#ffffff08" } },
+      y: { ticks: { color: "#555", font: { family: "Courier New", size: 9 } }, grid: { color: "#ffffff08" }, min: 0, max: 100 },
+    },
+  };
 }
 
-// ─── Main Data Load ──────────────────────────────────────────────────────────
-let categoryChart = null;
+// ═════════════════════════════════════════════════════════════════════════════
+// LIVE DASHBOARD  (existing logic — fill in from your existing popup.js)
+// ═════════════════════════════════════════════════════════════════════════════
 
-async function loadStats() {
-  return new Promise((resolve) => {
-    chrome.runtime.sendMessage({ type: 'GET_STATS' }, (response) => {
-      if (chrome.runtime.lastError || !response) {
-        // Fallback to storage cache
-        chrome.storage.local.get(['latestScores', 'topDomains'], (data) => {
-          resolve({ scores: data.latestScores, topDomains: data.topDomains, fromCache: true });
-        });
-        return;
-      }
-      resolve(response);
-    });
+async function refreshDashboard() {
+  let data;
+  try {
+    const res = await fetch(`${API}/api/analytics/current`);
+    if (!res.ok) throw new Error("backend offline");
+    data = await res.json();
+  } catch {
+    document.getElementById("statusDot").style.background = RED;
+    document.getElementById("statusText").textContent = "OFFLINE";
+    return;
+  }
+
+  // We got data back — mark LIVE now, before any rendering,
+  // so a chart bug can't make a working backend look offline.
+  document.getElementById("statusDot").style.background = CYAN;
+  document.getElementById("statusText").textContent = "LIVE";
+
+  setScore("focusScore",       "focusBar",       data.focus_score       ?? 0);
+  setScore("productivityScore","productivityBar", data.productivity_score ?? 0);
+  setScore("distractionScore", "distractionBar",  data.distraction_score  ?? 0);
+
+  burnoutScore.textContent    = data.burnout_risk ?? "–";
+  sessionTime.textContent     = formatMins(data.session_minutes ?? 0);
+  tabSwitches.textContent     = data.tab_switches ?? 0;
+  currentDomain.textContent   = data.current_domain   ?? "–";
+  currentCategory.textContent = data.current_category ?? "–";
+  lastUpdated.textContent     = new Date().toLocaleTimeString();
+
+  renderTopSites(data.top_domains ?? []);
+
+  try {
+    renderCategoryChart(data.categories ?? {});
+  } catch (err) {
+    console.error("Category chart failed to render:", err);
+  }
+
+  if (data.insight) insightText.textContent = data.insight;
+}
+
+function setScore(valueId, barId, val) {
+  document.getElementById(valueId).textContent = Math.round(val);
+  document.getElementById(barId).style.width   = `${val}%`;
+}
+
+function renderTopSites(domains) {
+  if (!domains.length) {
+    sitesList.innerHTML = `<div class="gt-placeholder">No data yet. Start browsing.</div>`;
+    return;
+  }
+  const max = domains[0]?.time_seconds ?? 1;
+  sitesList.innerHTML = domains.slice(0, 5).map(d => {
+    const pct  = Math.round((d.time_seconds / max) * 100);
+    const mins = Math.round(d.time_seconds / 60);
+    return `
+      <div class="gt-site-row">
+        <div class="gt-site-info">
+          <span class="gt-site-domain">${escHtml(d.domain)}</span>
+          <span class="gt-site-time">${mins}m</span>
+        </div>
+        <div class="gt-score-bar" style="height:3px;margin-top:4px">
+          <div class="gt-score-fill" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function renderCategoryChart(cats) {
+  const labels = Object.keys(cats);
+  const data   = Object.values(cats);
+  const ctx    = document.getElementById("categoryChart").getContext("2d");
+  categoryChartInstance?.destroy();
+  categoryChartInstance = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: CHART_COLORS.map(c => c + "cc"),
+        borderColor: "#0a0a0f",
+        borderWidth: 2,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      cutout: "60%",
+      plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            color: "#888",
+            font: { family: "Courier New", size: 9 },
+            padding: 8,
+            boxWidth: 10,
+          },
+        },
+      },
+    },
   });
 }
 
-async function refresh() {
-  const data = await loadStats();
-  if (!data || !data.scores) return;
-
-  const { scores, topDomains = [], currentSession, activityLog = [] } = data;
-
-  // Update status
-  if (data.fromCache) {
-    els.statusDot.classList.add('offline');
-    els.statusText.textContent = 'CACHED';
-  } else {
-    els.statusDot.classList.remove('offline');
-    els.statusText.textContent = 'LIVE';
-  }
-
-  renderScores(scores);
-  renderCurrentSite(currentSession);
-  renderTopSites(topDomains);
-  renderLastUpdated();
-
-  // Category chart
-  const categoryData = scores.categoryTotals || {};
-  if (Object.keys(categoryData).length > 0) {
-    categoryChart = renderCategoryChart('categoryChart', categoryData, CATEGORY_META, categoryChart);
-  }
-
-  // AI insight (refresh every ~10 seconds)
-  if (!window._lastInsightTime || Date.now() - window._lastInsightTime > 10000) {
-    els.insightText.classList.add('fade-in');
-    els.insightText.textContent = generateInsight(scores, topDomains, activityLog);
-    window._lastInsightTime = Date.now();
-    setTimeout(() => els.insightText.classList.remove('fade-in'), 600);
-  }
-}
-
-// ─── Event Listeners ─────────────────────────────────────────────────────────
-els.resetBtn.addEventListener('click', async () => {
-  els.resetBtn.classList.add('spinning');
-  await new Promise(resolve => {
-    chrome.runtime.sendMessage({ type: 'RESET_SESSION' }, resolve);
-  });
-  setTimeout(() => {
-    els.resetBtn.classList.remove('spinning');
-    refresh();
-  }, 500);
+document.getElementById("resetBtn")?.addEventListener("click", async () => {
+  await fetch(`${API}/api/analytics/reset`, { method: "POST" }).catch(() => {});
+  refreshDashboard();
 });
 
-// ─── Boot ─────────────────────────────────────────────────────────────────────
-refresh();
-setInterval(refresh, 3000); // Refresh every 3s while popup is open
+// ═════════════════════════════════════════════════════════════════════════════
+// UTILS
+// ═════════════════════════════════════════════════════════════════════════════
+
+function formatMins(m) {
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+function weekStartDate() {
+  const d = new Date();
+  d.setDate(d.getDate() - 6);
+  return d.toISOString().slice(0, 10);
+}
+
+function shortDay(dateStr) {
+  return new Date(dateStr).toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase();
+}
+
+function escHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+refreshDashboard();
+setInterval(refreshDashboard, 10_000);

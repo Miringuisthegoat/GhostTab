@@ -64,3 +64,59 @@ class InsightResponse(BaseModel):
     severity:   str   # info | warning | danger
     category:   str   # focus | distraction | burnout | pattern
     confidence: float = Field(ge=0.0, le=1.0)
+
+class DailyReportResponse(BaseModel):
+    scores: dict = {}
+    burnout_risk: float = 0
+    focus_hours: list[dict] = []
+    categories: dict = {}
+    top_domains: list[dict] = []
+
+class WeeklyReportResponse(BaseModel):
+    avg_scores: dict = {}
+    avg_burnout: float = 0
+    daily_breakdown: list[dict] = []
+    categories: dict = {}
+    top_domains: list[dict] = []
+
+class DailyInsightResponse(BaseModel):
+    narrative: str = ""
+    recommendation: str = ""
+
+class WeeklyInsightResponse(BaseModel):
+    narrative: str = ""
+    recommendations: list[str] = []
+
+class InsightRequest(BaseModel):
+    mode: str  # "daily" or "weekly"
+    date: Optional[str] = None
+    start: Optional[str] = None
+
+class CurrentAnalyticsResponse(BaseModel):
+    focus_score: float = 0
+    productivity_score: float = 0
+    distraction_score: float = 0
+    burnout_risk: float = 0
+    session_minutes: float = 0
+    tab_switches: int = 0
+    current_domain: str = ""
+    current_category: str = ""
+    top_domains: list[dict] = []
+    categories: dict = {}
+    insight: str = ""
+
+class DayScore(BaseModel):
+    date: str
+    focus: float = 0
+    productivity: float = 0
+    distraction: float = 0
+
+class DomainStat(BaseModel):
+    domain: str
+    time_seconds: int = 0
+    category: str = "uncategorized"
+    visit_count: int = 0
+
+class HourlyScore(BaseModel):
+    hour: int
+    focus_score: float = 0

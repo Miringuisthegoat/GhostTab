@@ -5,107 +5,193 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GhostTab Intelligence</title>
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-</head>
+  <script src="chart.umd.min.js"></script></head>
 <body>
 
-  <!-- ═══ HEADER ══════════════════════════════════════════════════════════════ -->
-  <header class="gt-header">
-    <div class="gt-logo">
-      <span class="gt-ghost">👻</span>
-      <div class="gt-brand">
-        <span class="gt-name">GHOSTTAB</span>
-        <span class="gt-tagline">BEHAVIOR INTELLIGENCE</span>
+  <!-- ═══ MAIN VIEW ════════════════════════════════════════════════════════ -->
+  <div id="mainView">
+
+    <!-- ═══ HEADER ═══════════════════════════════════════════════════════════ -->
+    <header class="gt-header">
+      <div class="gt-logo">
+        <span class="gt-ghost">👻</span>
+        <div class="gt-brand">
+          <span class="gt-name">GHOSTTAB</span>
+          <span class="gt-tagline">BEHAVIOR INTELLIGENCE</span>
+        </div>
       </div>
-    </div>
-    <div class="gt-header-right">
-      <div class="gt-status-dot" id="statusDot"></div>
-      <span class="gt-status-text" id="statusText">LIVE</span>
-      <button class="gt-reset-btn" id="resetBtn" title="Reset Session">⟳</button>
-    </div>
-  </header>
+      <div class="gt-header-right">
+        <div class="gt-status-dot" id="statusDot"></div>
+        <span class="gt-status-text" id="statusText">LIVE</span>
+        <button class="gt-reset-btn" id="resetBtn" title="Reset Session">⟳</button>
+      </div>
+    </header>
 
-  <!-- ═══ SCORE ROW ═════════════════════════════════════════════════════════ -->
-  <section class="gt-scores">
-    <div class="gt-score-card" data-type="focus">
-      <div class="gt-score-label">FOCUS</div>
-      <div class="gt-score-value" id="focusScore">–</div>
-      <div class="gt-score-bar"><div class="gt-score-fill" id="focusBar"></div></div>
-    </div>
-    <div class="gt-score-card" data-type="productivity">
-      <div class="gt-score-label">PRODUCTIVITY</div>
-      <div class="gt-score-value" id="productivityScore">–</div>
-      <div class="gt-score-bar"><div class="gt-score-fill" id="productivityBar"></div></div>
-    </div>
-    <div class="gt-score-card" data-type="distraction">
-      <div class="gt-score-label">DISTRACTION</div>
-      <div class="gt-score-value" id="distractionScore">–</div>
-      <div class="gt-score-bar"><div class="gt-score-fill" id="distractionBar"></div></div>
-    </div>
-  </section>
+    <!-- ═══ SCORE ROW ══════════════════════════════════════════════════════ -->
+    <section class="gt-scores">
+      <div class="gt-score-card" data-type="focus">
+        <div class="gt-score-label">FOCUS</div>
+        <div class="gt-score-value" id="focusScore">–</div>
+        <div class="gt-score-bar"><div class="gt-score-fill" id="focusBar"></div></div>
+      </div>
+      <div class="gt-score-card" data-type="productivity">
+        <div class="gt-score-label">PRODUCTIVITY</div>
+        <div class="gt-score-value" id="productivityScore">–</div>
+        <div class="gt-score-bar"><div class="gt-score-fill" id="productivityBar"></div></div>
+      </div>
+      <div class="gt-score-card" data-type="distraction">
+        <div class="gt-score-label">DISTRACTION</div>
+        <div class="gt-score-value" id="distractionScore">–</div>
+        <div class="gt-score-bar"><div class="gt-score-fill" id="distractionBar"></div></div>
+      </div>
+    </section>
 
-  <!-- ═══ SESSION META ══════════════════════════════════════════════════════ -->
-  <section class="gt-meta-row">
-    <div class="gt-meta-chip">
-      <span class="gt-meta-icon">⏱</span>
-      <span class="gt-meta-label">SESSION</span>
-      <span class="gt-meta-value" id="sessionTime">0m</span>
-    </div>
-    <div class="gt-meta-chip">
-      <span class="gt-meta-icon">⚡</span>
-      <span class="gt-meta-label">TAB SWITCHES</span>
-      <span class="gt-meta-value" id="tabSwitches">0</span>
-    </div>
-    <div class="gt-meta-chip" id="burnoutChip">
-      <span class="gt-meta-icon">🔥</span>
-      <span class="gt-meta-label">BURNOUT RISK</span>
-      <span class="gt-meta-value" id="burnoutScore">–</span>
-    </div>
-  </section>
+    <!-- ═══ SESSION META ════════════════════════════════════════════════════ -->
+    <section class="gt-meta-row">
+      <div class="gt-meta-chip">
+        <span class="gt-meta-icon">⏱</span>
+        <span class="gt-meta-label">SESSION</span>
+        <span class="gt-meta-value" id="sessionTime">0m</span>
+      </div>
+      <div class="gt-meta-chip">
+        <span class="gt-meta-icon">⚡</span>
+        <span class="gt-meta-label">TAB SWITCHES</span>
+        <span class="gt-meta-value" id="tabSwitches">0</span>
+      </div>
+      <div class="gt-meta-chip" id="burnoutChip">
+        <span class="gt-meta-icon">🔥</span>
+        <span class="gt-meta-label">BURNOUT RISK</span>
+        <span class="gt-meta-value" id="burnoutScore">–</span>
+      </div>
+    </section>
 
-  <!-- ═══ CURRENT SITE ══════════════════════════════════════════════════════ -->
-  <section class="gt-current-site" id="currentSiteSection">
-    <div class="gt-section-label">▸ ACTIVE NOW</div>
-    <div class="gt-current-domain" id="currentDomain">–</div>
-    <div class="gt-current-category" id="currentCategory">–</div>
-  </section>
+    <!-- ═══ CURRENT SITE ════════════════════════════════════════════════════ -->
+    <section class="gt-current-site" id="currentSiteSection">
+      <div class="gt-section-label">▸ ACTIVE NOW</div>
+      <div class="gt-current-domain" id="currentDomain">–</div>
+      <div class="gt-current-category" id="currentCategory">–</div>
+    </section>
 
-  <!-- ═══ CATEGORY BREAKDOWN ════════════════════════════════════════════════ -->
-  <section class="gt-section">
-    <div class="gt-section-header">
-      <span class="gt-section-label">▸ TIME DISTRIBUTION</span>
-    </div>
-    <div class="gt-chart-container">
-      <canvas id="categoryChart"></canvas>
-    </div>
-  </section>
+    <!-- ═══ CATEGORY BREAKDOWN ══════════════════════════════════════════════ -->
+    <section class="gt-section">
+      <div class="gt-section-header">
+        <span class="gt-section-label">▸ TIME DISTRIBUTION</span>
+      </div>
+      <div class="gt-chart-container">
+        <canvas id="categoryChart"></canvas>
+      </div>
+    </section>
 
-  <!-- ═══ TOP SITES ═════════════════════════════════════════════════════════ -->
-  <section class="gt-section">
-    <div class="gt-section-header">
-      <span class="gt-section-label">▸ TOP DOMAINS</span>
-    </div>
-    <div class="gt-sites-list" id="sitesList">
-      <div class="gt-placeholder">No data yet. Start browsing.</div>
-    </div>
-  </section>
+    <!-- ═══ TOP SITES ═══════════════════════════════════════════════════════ -->
+    <section class="gt-section">
+      <div class="gt-section-header">
+        <span class="gt-section-label">▸ TOP DOMAINS</span>
+      </div>
+      <div class="gt-sites-list" id="sitesList">
+        <div class="gt-placeholder">No data yet. Start browsing.</div>
+      </div>
+    </section>
 
-  <!-- ═══ AI INSIGHT ════════════════════════════════════════════════════════ -->
-  <section class="gt-insight-panel" id="insightPanel">
-    <div class="gt-insight-header">
-      <span class="gt-insight-icon">◈</span>
-      <span class="gt-insight-label">AI BEHAVIORAL INSIGHT</span>
-    </div>
-    <div class="gt-insight-text" id="insightText">
-      Analyzing your browsing patterns...
-    </div>
-  </section>
+    <!-- ═══ AI INSIGHT ══════════════════════════════════════════════════════ -->
+    <section class="gt-insight-panel" id="insightPanel">
+      <div class="gt-insight-header">
+        <span class="gt-insight-icon">◈</span>
+        <span class="gt-insight-label">AI BEHAVIORAL INSIGHT</span>
+      </div>
+      <div class="gt-insight-text" id="insightText">
+        Analyzing your browsing patterns...
+      </div>
+    </section>
 
-  <!-- ═══ FOOTER ════════════════════════════════════════════════════════════ -->
-  <footer class="gt-footer">
-    <span class="gt-footer-text">GHOSTTAB v1.0 • <span id="lastUpdated">–</span></span>
-    <a class="gt-dashboard-link" href="#" id="openDashboard">FULL REPORT →</a>
-  </footer>
+    <!-- ═══ REPORT BUTTONS ══════════════════════════════════════════════════ -->
+    <section class="gt-report-actions">
+      <button class="gt-report-btn gt-report-btn--daily" id="btnDailyReport">
+        <span class="gt-report-btn-icon">📅</span>
+        <span class="gt-report-btn-text">DAILY REPORT</span>
+      </button>
+      <button class="gt-report-btn gt-report-btn--weekly" id="btnWeeklyReport">
+        <span class="gt-report-btn-icon">📊</span>
+        <span class="gt-report-btn-text">WEEKLY REPORT</span>
+      </button>
+    </section>
+
+    <!-- ═══ FOOTER ═══════════════════════════════════════════════════════════ -->
+    <footer class="gt-footer">
+      <span class="gt-footer-text">GHOSTTAB v1.0 • <span id="lastUpdated">–</span></span>
+      <a class="gt-dashboard-link" href="#" id="openDashboard">FULL REPORT →</a>
+    </footer>
+
+  </div><!-- /#mainView -->
+
+
+  <!-- ═══ REPORT VIEW (inline, replaces main view) ═════════════════════════ -->
+  <div id="reportView" class="gt-hidden">
+
+    <!-- Report Header -->
+    <header class="gt-header">
+      <button class="gt-back-btn" id="btnBackToMain">← BACK</button>
+      <div class="gt-brand" style="flex:1; text-align:center;">
+        <span class="gt-name" id="reportTitle">DAILY REPORT</span>
+        <span class="gt-tagline" id="reportSubtitle">TODAY'S ANALYSIS</span>
+      </div>
+      <div style="width:60px;"></div><!-- spacer to centre title -->
+    </header>
+
+    <!-- Loading state -->
+    <div class="gt-report-loading" id="reportLoading">
+      <div class="gt-loading-spinner"></div>
+      <span class="gt-loading-text">COMPILING REPORT...</span>
+    </div>
+
+    <!-- Report content (shown after load) -->
+    <div class="gt-report-content gt-hidden" id="reportContent">
+
+      <!-- Score strip -->
+      <section class="gt-scores" id="reportScores"></section>
+
+      <!-- Burnout badge -->
+      <section class="gt-report-burnout" id="reportBurnout"></section>
+
+      <!-- Chart: focus hours (daily) / day-by-day (weekly) -->
+      <section class="gt-section">
+        <div class="gt-section-label" id="reportChartLabel">▸ FOCUS BY HOUR</div>
+        <div class="gt-chart-container">
+          <canvas id="reportMainChart"></canvas>
+        </div>
+      </section>
+
+      <!-- Category pie -->
+      <section class="gt-section">
+        <div class="gt-section-label">▸ CATEGORY BREAKDOWN</div>
+        <div class="gt-chart-container">
+          <canvas id="reportCategoryChart"></canvas>
+        </div>
+      </section>
+
+      <!-- Top domains -->
+      <section class="gt-section">
+        <div class="gt-section-label">▸ TOP DOMAINS</div>
+        <div class="gt-sites-list" id="reportDomainList"></div>
+      </section>
+
+      <!-- AI narrative -->
+      <section class="gt-insight-panel">
+        <div class="gt-insight-header">
+          <span class="gt-insight-icon">◈</span>
+          <span class="gt-insight-label">AI BEHAVIORAL ANALYSIS</span>
+        </div>
+        <div class="gt-insight-text" id="reportNarrative">Generating insight...</div>
+      </section>
+
+      <!-- Recommendations -->
+      <section class="gt-section gt-recommendations" id="reportRecommendations">
+        <div class="gt-section-label">▸ RECOMMENDATIONS</div>
+        <div id="reportRecList"></div>
+      </section>
+
+    </div><!-- /#reportContent -->
+
+  </div><!-- /#reportView -->
 
   <script src="popup.js" type="module"></script>
 </body>

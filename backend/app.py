@@ -12,6 +12,8 @@ from database import init_db
 from routes.sync import router as sync_router
 from routes.analytics import router as analytics_router
 from routes.insights import router as insights_router
+from routes.reports import router as reports_router
+
 
 
 @asynccontextmanager
@@ -43,6 +45,7 @@ app.add_middleware(
 app.include_router(sync_router,      prefix="/api", tags=["sync"])
 app.include_router(analytics_router, prefix="/api", tags=["analytics"])
 app.include_router(insights_router,  prefix="/api", tags=["insights"])
+app.include_router(reports_router,                  tags=["reports"])
 
 
 @app.get("/")
@@ -56,7 +59,9 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    from groq_client import check_groq_connection
+    groq_status = await check_groq_connection()
+    return {"status": "ok", "groq": groq_status}
 
 
 if __name__ == "__main__":

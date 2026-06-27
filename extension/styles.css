@@ -422,3 +422,49 @@ body {
 
 /* ─── Selection ────────────────────────────────────────────────────────────── */
 ::selection { background: rgba(0, 255, 136, 0.2); color: var(--green); }
+
+.gt-report-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 12px 4px;
+  background: transparent;
+}
+
+.gt-report-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 8px;
+  background: #0a0a0f !important;
+  color: #00ffcc !important;
+  border: 2px solid #00ffcc;
+  border-radius: 0;
+  font-family: 'Courier New', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 #00ffcc44;
+  transition: all 0.15s;
+}
+
+.gt-report-btn:hover {
+  background: #00ffcc !important;
+  color: #0a0a0f !important;
+  box-shadow: 4px 4px 0 #00ffcc88;
+  transform: translate(-1px, -1px);
+}
+
+.gt-report-btn--weekly {
+  color: #a855f7 !important;
+  border-color: #a855f7;
+  box-shadow: 3px 3px 0 #a855f744;
+}
+
+.gt-report-btn--weekly:hover {
+  background: #a855f7 !important;
+  color: #0a0a0f !important;
+}
